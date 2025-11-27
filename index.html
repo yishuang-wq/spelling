@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>拼字學習機 V2.0 (可自訂單字版)</title>
+    <style>
+        :root {
+            --primary: #FFD54F; --primary-dark: #FFC107; --secondary: #4FC3F7;
+            --accent: #FF7043; --bg: #FFF9C4; --text: #37474F;
+            --vowel: #E53935; --consonant: #1E88E5;
+            --success: #66BB6A; --error: #EF5350;
+        }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body {
+            font-family: 'Comic Sans MS', 'Chalkboard SE', sans-serif;
+            background-color: var(--bg); color: var(--text);
+            margin: 0; padding: 0; display: flex; flex-direction: column; align-items: center; min-height: 100vh;
+        }
+        /* Header & Nav */
+        header {
+            width: 100%; background: var(--primary); padding: 10px;
+            text-align: center; box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            position: sticky; top: 0; z-index: 100;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .header-title { font-size: 1.2rem; font-weight: bold; color: #5D4037; flex-grow: 1; text-align: center;}
+        .setting-btn { background: none; border: none; font-size: 1.5rem; cursor: pointer; padding: 5px; }
+        
+        .controls-row { display: flex; justify-content: center; gap: 10px; padding: 10px; width: 100%; background: #fff3e0; }
+        select { padding: 8px 12px; border-radius: 20px; border: 2px solid var(--primary-dark); font-size: 1rem; background: white; }
+
+        /* Tabs */
+        .tabs { display: flex; width: 95%; max-width: 600px; margin: 15px auto; background: rgba(255,255,255,0.6); border-radius: 30px; padding: 5px; }
+        .tab-btn { flex: 1; padding: 10px; border: none; background: transparent; cursor: pointer; font-weight: bold; font-size: 1rem; border-radius: 25px; color: #78909C; }
+        .tab-btn.active { background: var(--secondary); color: white; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+
+        /* Game Area */
+        #game-area {
+            width: 95%; max-width: 600px; background: white; border-radius: 20px; padding: 20px;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.05); text-align: center; margin-bottom: 20px;
+            min-height: 350px; display: flex; flex-direction: column; justify-content: center; align-items: center; position: relative;
+        }
+        .big-word { font-size: 3rem; font-weight: bold; margin: 15px 0; letter-spacing: 1px; word-break: break-word; }
+        .vowel { color: var(--vowel); } .consonant { color: var(--consonant); }
+        .syllable-display { font-size: 1.5rem; color: #888; height: 30px; margin-bottom: 5px; }
+        
+        /* Interactive Elements */
+        .slot { width: 40px; height: 40px; border-bottom: 3px solid #ccc; display: inline-flex; align-items: center; justify-content: center; font-size: 1.5rem; font-weight: bold; margin: 2px; }
+        .slot.filled { border-bottom-color: var(--secondary); }
+        .block-btn { width: 45px; height: 45px; background: var(--primary); border: none; border-radius: 10px; font-size: 1.4rem; font-weight: bold; margin: 4px; cursor: pointer; box-shadow: 0 3px 0 var(--primary-dark); }
+        .block-btn:disabled { opacity: 0.3; cursor: default; box-shadow: none; transform: translateY(3px); }
+        .input-box { font-size: 1.8rem; padding: 8px; width: 80%; text-align: center; border: 3px solid var(--secondary); border-radius: 10px; margin: 15px 0; }
+        
+        /* Info & Nav */
+        .chinese { font-size: 1.4rem; margin-top: 5px; color: #555; font-weight: bold;}
+        .sentence { font-style: italic; color: #888; margin-top: 5px; font-size: 0.9rem; padding: 0 10px; }
+        .nav-controls { display: flex; justify-content: space-around; width: 100%; margin-top: auto; padding-top: 20px; align-items: center; }
+        .action-btn { background: var(--accent); color: white; border: none; padding: 8px 20px; border-radius: 50px; font-size: 1rem; cursor: pointer; box-shadow: 0 3px 0 #D84315; }
+        .action-btn:active { transform: translateY(3px); box-shadow: none; }
+        .speak-btn { width: 55px; height: 55px; border-radius: 50%; font-size: 24px; background: var(--secondary); box-shadow: 0 4px 0 #0288D1; display: flex; align-items: center; justify-content: center; }
+
+        /* Settings Modal */
+        #settings-modal {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5); z-index: 200; align-items: center; justify-content: center;
+        }
+        .modal-content {
+            background: white; width: 90%; max-width: 500px; padding: 20px; border-radius: 15px;
+            max-height: 80vh; overflow-y: auto; text-align: left;
+        }
+        .modal-header { font-size: 1.2rem; font-weight: bold; margin-bottom: 10px; color: var(--text); }
+        textarea { width: 100%; height: 200px; border: 1px solid #ccc; padding: 10px; font-family: monospace; font-size: 0.9rem; border-radius: 5px; }
+        .modal-actions { text-align: right; margin-top: 10px; }
+        .help-text { font-size: 0.85rem; color: #666; background: #f5f5f5; padding: 10px; border-radius: 5px; margin-bottom: 10px; }
+        .anim-pop { animation: pop 0.3s; color: var(--success); }
+        .anim-shake { animation: shake 0.4s; color: var(--error); }
+        @keyframes pop { 50% { transform: scale(1.2); } }
+        @keyframes shake { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+    </style>
+</head>
+<body>
+
+<header>
+    <div style="width:30px"></div> <div class="header-title">🐝 拼字學習機 V2.0</div>
+    <button class="setting-btn" onclick="openSettings()">⚙️</button>
+</header>
+
+<div class="controls-row">
+    <select id="levelSelect" onchange="changeLevel()"></select>
+    <select id="voiceSelect" onchange="setVoice()"><option>Loading voices...</option></select>
+</div>
+
+<div class="tabs">
+    <button class="tab-btn active" onclick="switchMode('study')" id="tab-study">👀 學習</button>
+    <button class="tab-btn" onclick="switchMode('block')" id="tab-block">🧩 拼圖</button>
+    <button class="tab-btn" onclick="switchMode('dictation')" id="tab-dictation">✍️ 聽寫</button>
+</div>
+
+<div id="game-area"></div>
+
+<div id="settings-modal">
+    <div class="modal-content">
+        <div class="modal-header">編輯單字列表</div>
+        <div class="help-text">
+            <strong>格式說明：</strong><br>
+            每一行代表一個單字，請用等號(=)分隔四個欄位：<br>
+            <code style="color:blue">單字=音節拆解=中文解釋=例句</code><br><br>
+            範例：<br>
+            <code>apple=ap-ple=蘋果=This is an apple.</code><br>
+            <code>cat=cat=貓=The cat is cute.</code>
+        </div>
+        <textarea id="data-input" placeholder="在此貼上您的單字資料..."></textarea>
+        <div class="modal-actions">
+            <button class="action-btn" style="background:#78909C" onclick="closeSettings()">取消</button>
+            <button class="action-btn" style="background:#FFA726" onclick="resetDefault()">恢復原廠</button>
+            <button class="action-btn" style="background:var(--success)" onclick="saveData()">儲存並重新載入</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // --- 預設資料 (Fallback) ---
+    const defaultData = `
+absolute=ab-so-lute=絕對的=He has absolute authority.
+actual=ac-tu-al=實際的=This is the actual cost.
+adopt=a-dopt=採用；收養=We decided to adopt a child.
+apple=ap-ple=蘋果=An apple a day keeps the doctor away.
+banana=ba-na-na=香蕉=Monkeys love bananas.
+cat=cat=貓=The cat is sleeping on the sofa.
+dog=dog=狗=The dog barked at the stranger.
+elephant=el-e-phant=大象=The elephant has a long trunk.
+flower=flow-er=花=This flower smells sweet.
+giraffe=gi-raffe=長頸鹿=The giraffe has a long neck.
+happy=hap-py=快樂的=She looks very happy today.
+ice=ice=冰=Put some ice in the drink.
+jacket=jack-et=夾克=Put on your jacket, it's cold.
+kite=kite=風箏=Let's fly a kite in the park.
+lion=li-on=獅子=The lion is the king of the jungle.
+monkey=mon-key=猴子=The monkey is climbing the tree.
+nose=nose=鼻子=He has a runny nose.
+orange=or-ange=柳橙；橘色=Would you like an orange?
+pencil=pen-cil=鉛筆=I need a pencil to write.
+queen=queen=皇后=The queen lives in a palace.
+rabbit=rab-bit=兔子=The rabbit has long ears.
+snake=snake=蛇=Be careful of the snake in the grass.
+tiger=ti-ger=老虎=The tiger has stripes.
+umbrella=um-brel-la=雨傘=Don't forget your umbrella.
+violin=vi-o-lin=小提琴=She plays the violin beautifully.
+water=wa-ter=水=Please give me a glass of water.
+xylophone=xy-lo-phone=木琴=The baby is playing a xylophone.
+yellow=yel-low=黃色=The sun is yellow.
+zebra=ze-bra=斑馬=A zebra looks like a horse with stripes.
+`;
+
+    // --- 核心變數 ---
+    let allWords = [];
+    let currentLevelWords = [];
+    let currentIndex = 0;
+    let currentMode = 'study';
+    let currentVoice = null;
+    let isSyllableShown = false;
+    let synth = window.speechSynthesis;
+
+    // --- 初始化 ---
+    window.onload = function() {
+        loadDataFromStorage();
+        initVoices();
+    };
+
+    // --- 資料處理功能 (V2.0 新增) ---
+    function loadDataFromStorage() {
+        // 嘗試讀取 LocalStorage
+        let storedData = localStorage.getItem('spellingBeeData');
+        if (!storedData || storedData.trim() === '') {
+            storedData = defaultData.trim();
+        }
+        parseData(storedData);
+    }
+
+    function parseData(text) {
+        allWords = [];
+        const lines = text.split('\n');
+        lines.forEach(line => {
+            if(line.trim() === '') return;
+            // 格式: word=syllable=meaning=sentence
+            const parts = line.split('=');
+            if(parts.length >= 1) {
+                // 容錯處理：如果只有單字，其他欄位自動填補
+                const w = parts[0].trim();
+                const s = parts[1] ? parts[1].split('-') : [w];
+                const m = parts[2] || "自訂單字";
+                const sent = parts[3] || `This is a ${w}.`;
+                
+                allWords.push({
+                    word: w,
+                    syllables: s,
+                    meaning: m,
+                    sentence: sent
+                });
+            }
+        });
+        
+        // 重新初始化介面
+        initLevels();
+        loadLevel(0);
+    }
+
+    function openSettings() {
+        const modal = document.getElementById('settings-modal');
+        const textarea = document.getElementById('data-input');
+        
+        // 載入目前資料到文字框
+        let currentText = "";
+        // 從 LocalStorage 抓原始文字，若無則反推 (這裡簡單處理：直接反推現有陣列)
+        // 為了讓使用者看到最原始的設定格式
+        let stored = localStorage.getItem('spellingBeeData');
+        textarea.value = stored ? stored : defaultData.trim();
+        
+        modal.style.display = 'flex';
+    }
+
+    function closeSettings() {
+        document.getElementById('settings-modal').style.display = 'none';
+    }
+
+    function saveData() {
+        const textarea = document.getElementById('data-input');
+        const newData = textarea.value.trim();
+        
+        if (newData.length === 0) {
+            alert("內容不能為空！");
+            return;
+        }
+
+        try {
+            localStorage.setItem('spellingBeeData', newData);
+            parseData(newData);
+            closeSettings();
+            alert("設定已儲存！單字庫已更新。");
+        } catch (e) {
+            alert("儲存失敗，可能是空間不足或瀏覽器限制。");
+        }
+    }
+
+    function resetDefault() {
+        if(confirm("確定要恢復成系統預設單字嗎？您自訂的資料將會消失。")) {
+            localStorage.removeItem('spellingBeeData');
+            parseData(defaultData.trim());
+            document.getElementById('data-input').value = defaultData.trim();
+            closeSettings();
+        }
+    }
+
+    // --- 既有遊戲邏輯 ---
+    function initLevels() {
+        const select = document.getElementById('levelSelect');
+        select.innerHTML = ''; // 清空
+        const totalLevels = Math.ceil(allWords.length / 10);
+        
+        if (allWords.length === 0) {
+            let opt = document.createElement('option');
+            opt.text = "無資料";
+            select.appendChild(opt);
+            return;
+        }
+
+        for(let i=0; i<totalLevels; i++) {
+            let option = document.createElement('option');
+            option.value = i;
+            option.text = `Level ${i+1}`;
+            select.appendChild(option);
+        }
+        let allOpt = document.createElement('option');
+        allOpt.value = 'all';
+        allOpt.text = '全部';
+        select.appendChild(allOpt);
+    }
+
+    function loadLevel(val) {
+        if (allWords.length === 0) {
+            document.getElementById('game-area').innerHTML = "請先到設定新增單字！";
+            return;
+        }
+        if(val === 'all') {
+            currentLevelWords = [...allWords];
+        } else {
+            let start = parseInt(val) * 10;
+            let end = start + 10;
+            currentLevelWords = allWords.slice(start, end);
+        }
+        currentIndex = 0;
+        renderGame();
+    }
+
+    function initVoices() {
+        const voiceSelect = document.getElementById('voiceSelect');
+        function load() {
+            let voices = synth.getVoices();
+            if(voices.length === 0) return;
+            voiceSelect.innerHTML = '';
+            let selectedIndex = 0;
+            voices.forEach((voice, index) => {
+                let option = document.createElement('option');
+                option.value = index;
+                option.text = `${voice.name.substring(0,20)} (${voice.lang})`; // 截短名稱以免手機版面跑掉
+                voiceSelect.appendChild(option);
+                if (voice.lang === 'en-US' && voice.name.includes('Google')) selectedIndex = index;
+                else if (!currentVoice && voice.lang.includes('en')) selectedIndex = index;
+            });
+            voiceSelect.selectedIndex = selectedIndex;
+            currentVoice = voices[selectedIndex];
+        }
+        load();
+        if (speechSynthesis.onvoiceschanged !== undefined) speechSynthesis.onvoiceschanged = load;
+    }
+
+    function setVoice() {
+        const voiceSelect = document.getElementById('voiceSelect');
+        const voices = synth.getVoices();
+        currentVoice = voices[voiceSelect.value];
+    }
+
+    function changeLevel() {
+        const select = document.getElementById('levelSelect');
+        loadLevel(select.value);
+    }
+
+    function switchMode(mode) {
+        currentMode = mode;
+        document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+        document.getElementById(`tab-${mode}`).classList.add('active');
+        isSyllableShown = false;
+        renderGame();
+    }
+
+    function renderGame() {
+        const container = document.getElementById('game-area');
+        const wordObj = currentLevelWords[currentIndex];
+        if(!wordObj) return;
+
+        let html = `<div style="color:#aaa; font-size:0.9rem; margin-bottom:5px;">${currentIndex + 1} / ${currentLevelWords.length}</div>`;
+
+        if (currentMode === 'study') {
+            html += `<div class="syllable-display" id="syl-display">${isSyllableShown ? wordObj.syllables.join(' • ') : ''}</div>`;
+            html += `<div class="big-word">${colorCodeWord(wordObj.word)}</div>`;
+            html += `<div class="chinese">${wordObj.meaning}</div>`;
+            html += `<div class="sentence">${wordObj.sentence}</div>`;
+            html += `<div class="nav-controls">
+                 <button class="action-btn" onclick="toggleSyllable()">拆解</button>
+                 <button class="action-btn speak-btn" onclick="speakWord()">🔊</button>
+                 <button class="action-btn" onclick="nextWord()">下一字</button>
+            </div>`;
+        } else if (currentMode === 'block') {
+            html += `<div style="height:30px; font-weight:bold" id="feedback-msg">重組練習</div>`;
+            html += `<div class="chinese">${wordObj.meaning}</div>`;
+            html += `<div style="margin:20px 0;">`;
+            for(let i=0; i<wordObj.word.length; i++) html += `<div class="slot" id="slot-${i}"></div>`;
+            html += `</div>`;
+            html += `<div id="block-btns" style="display:flex; flex-wrap:wrap; justify-content:center;"></div>`;
+            html += `<div class="nav-controls">
+                 <button class="action-btn" style="background:#ccc" onclick="renderGame()">重置</button>
+                 <button class="action-btn speak-btn" onclick="speakWord()">🔊</button>
+                 <button class="action-btn" onclick="nextWord()">跳過</button>
+            </div>`;
+            setTimeout(() => initBlockGame(wordObj.word), 0);
+        } else if (currentMode === 'dictation') {
+            html += `<div style="height:30px; font-weight:bold" id="feedback-msg">聽音輸入</div>`;
+            html += `<div class="chinese">???</div>`;
+            html += `<input type="text" class="input-box" id="dict-input" autocomplete="off" placeholder="在此輸入...">`;
+            html += `<div class="nav-controls">
+                 <button class="action-btn" onclick="checkDictation()">檢查</button>
+                 <button class="action-btn speak-btn" onclick="speakWord()">🔊</button>
+                 <button class="action-btn" onclick="nextWord()">跳過</button>
+            </div>`;
+        }
+        container.innerHTML = html;
+        if(currentMode !== 'study') setTimeout(speakWord, 500);
+    }
+
+    function colorCodeWord(word) {
+        return word.split('').map(char => /[aeiou]/i.test(char) ? `<span class="vowel">${char}</span>` : `<span class="consonant">${char}</span>`).join('');
+    }
+
+    function toggleSyllable() {
+        isSyllableShown = !isSyllableShown;
+        document.getElementById('syl-display').innerText = isSyllableShown ? currentLevelWords[currentIndex].syllables.join(' • ') : '';
+    }
+
+    function nextWord() {
+        if (currentIndex < currentLevelWords.length - 1) {
+            currentIndex++;
+            isSyllableShown = false;
+            renderGame();
+        } else {
+            alert("太棒了！完成本單元！");
+            currentIndex = 0;
+            renderGame();
+        }
+    }
+
+    function speakWord() {
+        if(!currentVoice) initVoices();
+        const utterance = new SpeechSynthesisUtterance(currentLevelWords[currentIndex].word);
+        if(currentVoice) utterance.voice = currentVoice;
+        utterance.rate = 0.8;
+        synth.speak(utterance);
+    }
+
+    // 遊戲邏輯：拼圖
+    let currentBlockAnswer = "";
+    function initBlockGame(word) {
+        currentBlockAnswer = "";
+        const chars = word.split('').map((c, i) => ({char: c, id: i}));
+        for (let i = chars.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [chars[i], chars[j]] = [chars[j], chars[i]];
+        }
+        const container = document.getElementById('block-btns');
+        chars.forEach(item => {
+            const btn = document.createElement('button');
+            btn.className = 'block-btn';
+            btn.innerText = item.char;
+            btn.onclick = () => {
+                const idx = currentBlockAnswer.length;
+                document.getElementById(`slot-${idx}`).innerText = item.char;
+                document.getElementById(`slot-${idx}`).classList.add('filled');
+                btn.disabled = true;
+                currentBlockAnswer += item.char;
+                if (currentBlockAnswer.length === word.length) checkAnswer(currentBlockAnswer === word, 'feedback-msg');
+            };
+            container.appendChild(btn);
+        });
+    }
+
+    // 遊戲邏輯：聽寫
+    function checkDictation() {
+        const val = document.getElementById('dict-input').value.trim();
+        const target = currentLevelWords[currentIndex].word;
+        checkAnswer(val.toLowerCase() === target.toLowerCase(), 'feedback-msg');
+    }
+
+    function checkAnswer(isCorrect, msgId) {
+        const msg = document.getElementById(msgId);
+        if(isCorrect) {
+            msg.innerHTML = "<span class='anim-pop'>答對了！🎉</span>";
+            playSound(true);
+            setTimeout(nextWord, 1500);
+        } else {
+            msg.innerHTML = "<span class='anim-shake'>再試一次 😅</span>";
+            playSound(false);
+            if(currentMode === 'block') setTimeout(renderGame, 1000);
+        }
+    }
+
+    function playSound(correct) {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.type = correct ? 'sine' : 'sawtooth';
+        osc.frequency.setValueAtTime(correct?587:150, ctx.currentTime);
+        if(correct) osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime+0.1);
+        else osc.frequency.linearRampToValueAtTime(100, ctx.currentTime+0.2);
+        gain.gain.setValueAtTime(0.1, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime+0.3);
+        osc.start(); osc.stop(ctx.currentTime+0.3);
+    }
+</script>
+</body>
+</html>
